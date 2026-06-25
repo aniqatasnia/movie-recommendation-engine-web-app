@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test py4web Recommendation API</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 40px;
+            background-color: #f4f6f9;
+            color: #333;
+        }
+        .container {
+            max-width: 600px;
+            background: white;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        button {
+            background-color: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            font-size: 16px;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        button:hover {
+            background-color: #0056b3;
+        }
+        pre {
+            background: #272822;
+            color: #f8f8f2;
+            padding: 15px;
+            border-radius: 4px;
+            overflow-x: auto;
+            max-height: 400px;
+        }
+        .movie-list {
+            margin-top: 20px;
+            padding-left: 20px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>py4web ML Recommendation Tester</h2>
+    <p>Click the button below to test your API route with a payload of watched movies.</p>
+    
+    <h4>Payload being sent:</h4>
+    <pre id="payload"></pre>
+
+    <button onclick="testRecommendations()">Get Recommendations</button>
+
+    <h3>API Response Status: <span id="status">Idle</span></h3>
+    
+    <h4>Recommended Movies:</h4>
+    <ol id="results" class="movie-list">
+        <li>No recommendations loaded yet.</li>
+    </ol>
+</div>
+
+<script>
+    // Sample nested dictionary structure to match your loop:
+    // for movie_id, movie in watched_movies.items(): movie["title"]
+    const testPayload = {
+        "watched_movies": {
+            "1": { "title": "Avatar" },
+            "2": { "title": "The Dark Knight Rises" }
+        }
+    };
+
+    // Print the payload visually onto the screen on load
+    document.getElementById('payload').textContent = JSON.stringify(testPayload, null, 2);
+
+    async function testRecommendations() {
+        const statusEl = document.getElementById('status');
+        const resultsEl = document.getElementById('results');
+        
+        statusEl.innerText = "Sending Request...";
+        statusEl.style.color = "orange";
+        resultsEl.innerHTML = "<li>Loading...</li>";
+
+        try {
+            // Relative path targeting your py4web app endpoint
+            const response = await fetch('/movies/get_recommendations', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(testPayload)
+            });
+
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+
+            const data = await response.json();
+            
+            statusEl.innerText = "Success!";
+            statusEl.style.color = "green";
+            resultsEl.innerHTML = ""; // Clear loader
+
+            if (data.recommended_movies && data.recommended_movies.length > 0) {
+                data.recommended_movies.forEach(movieTitle => {
+                    const li = document.createElement('li');
+                    li.textContent = movieTitle;
+                    resultsEl.appendChild(li);
+                });
+            } else {
+                resultsEl.innerHTML = "<li>No recommendations found. Ensure the titles exist in your dataset.</li>";
+            }
+
+        } catch (error) {
+            console.error("Error fetching recommendations:", error);
+            statusEl.innerText = "Failed";
+            statusEl.style.color = "red";
+            resultsEl.innerHTML = `<li style="color:red;">Error: ${error.message}</li>`;
+        }
+    }
+</script>
+
+</body>
+</html>
