@@ -93,26 +93,49 @@ def get_similar_movies(movie_name):
 @action("get_recommendations", method=["POST"])
 def get_recommendations():
     data = request.json or {}
-    watched_movies = data.get('watched_movies', {})
+    watched_movies = data.get("watched_movies", {})
     print(watched_movies)
-    similar_movies = pd.DataFrame()
-    # Recommendation logic
-    # modern pandas append() replacement
+
     similar_movies_list = []
+
     for movie_id, movie in watched_movies.items():
-      movie_entry = pd.DataFrame(get_similar_movies(movie["title"]), columns=['movie_index', 'score'])
-      # map indices back to titles
-      movie_entry['title'] = movie_entry['movie_index'].apply(get_title_from_index)
-      movie_entry = movie_entry.groupby('title')['score'].max()
-      similar_movies_list.append(movie_entry)
+        # Extract the title string from frontend request
+        title = None
+        if isinstance(movie, dict):
+            title = movie.get("title")
+        elif isinstance(movie, str):
+            title = movie
+
+        # Skip movie if matching title not available
+        if not title:
+            continue
+
+        try:
+            similar_data = get_similar_movies(title)
+            movie_entry = pd.DataFrame(similar_data, columns=["movie_index", "score"])
+            # Map indices back to titles
+            movie_entry["title"] = movie_entry["movie_index"].apply(
+                get_title_from_index
+            )
+            movie_entry = movie_entry.groupby("title")["score"].max()
+            similar_movies_list.append(movie_entry)
+        except Exception as e:
+            print(f"Error processing movie '{title}': {e}")
+            continue
+
+    # Return an empty list safely if no movies were successfully processed
+    if not similar_movies_list:
+        return {"recommended_movies": []}
 
     similar_movies = pd.concat(similar_movies_list, axis=1).fillna(0)
     all_recommend = similar_movies.sum(axis=1).sort_values(ascending=False)
+
     recommended_movies = []
-    for movie,score in all_recommend.items():
-        if not check_seen(movie,watched_movies):
+    for movie, score in all_recommend.items():
+        if not check_seen(movie, watched_movies):
             recommended_movies.append(movie)
+
     if len(recommended_movies) > 100:
         recommended_movies = recommended_movies[0:100]
- 
+
     return {"recommended_movies": recommended_movies}

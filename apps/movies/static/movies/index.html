@@ -19,36 +19,31 @@
 </head>
 
 <body>
-  <div id="app">
-    <!-- Navigation -->
-    <nav class="navbar navbar-expand-lg navbar-dark bgdark static-top">
-      <div class="container">
-        <a class="navbar-brand" href="#">Movie Recommendation Engine</a>
-        
-        <div class="collapse navbar-collapse" id="navbarResponsive">
-          <ul class="navbar-nav ml-auto">
-            <li class="nav-item active">
-              <a class="nav-link" href="#">
-              </a>
-            </li>
-            
-          </ul>
-        </div>
-      </div>
-    </nav>
 
+  <!-- Navigation -->
+  <nav class="navbar navbar-expand-lg navbar-dark bgdark static-top">
+    <div class="container">
+      <a class="navbar-brand" href="#">Movie Recommendation Engine</a>
+      
+      <div class="collapse navbar-collapse" id="navbarResponsive">
+        <ul class="navbar-nav ml-auto">
+          <li class="nav-item active">
+            <a class="nav-link" href="#">
+            </a>
+          </li>
+          
+        </ul>
+      </div>
+    </div>
+  </nav>
+  <div id="app">
     <!-- Page Content -->
     <div class="container" style="max-width: 1200px;">
-
       <div class="row">
-        <div class="col-lg-12 text-center">
-            
-        <div style="min-width: 310px; margin: 20px auto">
-        
+        <div class="col-lg-12 text-center">           
+        <div style="min-width: 310px; margin: 20px auto">       
           <input  v-model="search" type="text" class="form-control" placeholder="Search Movies..." style="border-radius:0.25em; font-size: 24px;">
-
           <div> 
-
             <div  v-for="item in searchResults" style="border:1px solid #ced4da; padding: 10px;">
               <table width="100%;">
                 <tr>
@@ -67,33 +62,34 @@
       </div>
 
       <div class="row">
-        <div class="col-lg-12">
-          <button v-for="movie in ratings" class="badge badge-light" style="font-size: inherit;">
-        <span v-on:click="removemovie(movie)" class="btn btn-danger btn-circle">x</span> {{movie.title}} | {{movie.rating}} 
-        </button>
+          <div class="col-lg-12">
+            <button v-for="movie in ratings" class="badge badge-light" style="font-size: inherit;">
+              <span v-on:click="removemovie(movie)" class="btn btn-danger btn-circle">x</span> {{movie.title}} | {{movie.rating}} 
+          </button>
+        </div>
       </div>
-    </div>
 
     <div class="container"  style="max-width: 1200px; margin-top:20px;">
       <div class="row">
-      <h2 v-if="recommendations.length > 0"> Recommendations For You </h2>
-        <div class="col-lg-12">
-          <div class="row">       
-          <div v-for="movie in recommendations" class="movie-card col-md-2">           
-            <img v-if="movie['poster']=='True'" :src="'posters/'+movie['movieId']+'.jpg'">            
-            <div class="movie-no-image" v-else>
-                <div style="margin-top: auto; text-align: center;">
-                {{movie['title']}}
+        <h2>Test</h2>
+        <h2 v-if="recommendations.length > 0"> Recommendations For You </h2>
+          <div class="col-lg-12">
+            <div class="row">       
+            <div v-for="movie in recommendations" class="movie-card col-md-2">           
+              <img v-if="movie['poster']=='True'" :src="'posters/'+movie['movieId']+'.jpg'">            
+              <div class="movie-no-image" v-else>
+                  <div style="margin-top: auto; text-align: center;">
+                  {{movie['title']}}
+                </div>
+                </div>
+                <div style="position: absolute; bottom: 0; background: #8080806e; width: 185px;">
+                <star-rating :star-size="30"  :show-rating="false" @rating-selected="addrating($event,movie)"></star-rating>
               </div>
-              </div>
-              <div style="position: absolute; bottom: 0; background: #8080806e; width: 185px;">
-              <star-rating :star-size="30"  :show-rating="false" @rating-selected="addrating($event,movie)"></star-rating>
+            </div>
             </div>
           </div>
           </div>
-        </div>
 
-        </div>
       </div>
     </div>  <!-- App -->
   </div>
@@ -113,91 +109,98 @@
 
     <script type="text/javascript">
       var app = new Vue({
-        el: '#app',
-        data: {
-          all_movies:[],
-          search:"",
-          ratings:{},
-          recommendations:[]
-        },
-        
-        components:{
-          StarRating: VueStarRating.default
-        },
+      el: '#app',
+      data: {
+        all_movies: [],
+        search: "",
+        ratings: {},
+        recommendations: []
+      },
 
-        created: function(){
-        console.log("here")
-        var self=this;
+      components: {
+        StarRating: VueStarRating.default
+      },
 
-        $.getJSON('movies.json', function (data) {
-          self.all_movies = data
+      created: function () {
+        var self = this;
+        $.getJSON('./movies.json', function (data) {
+          self.all_movies = data;
         });
       },
 
-      methods:{
-        addrating: function(rating, item){
+      methods: {
+        normalizeTitle: function (title) {
+          return String(title || '')
+            .toLowerCase()
+            .replace(/\s*\(\d{4}\)\s*$/, '')
+            .replace(/[^a-z0-9]+/g, ' ')
+            .trim();
+        },
+
+        addrating: function (rating, item) {
           var id = item["movieId"];
           item["rating"] = rating;
-          
-          // Modern JavaScript reactive assignment 
+
           this.$set(this.ratings, id, item);
           this.search = "";
           this.getrecommendations();
         },
-        
-        removemovie: function(movie){
+
+        removemovie: function (movie) {
           var id = movie["movieId"];
-          console.log(this.ratings[id]);
-          
-          // Modern JavaScript reactive deletion
           this.$delete(this.ratings, id);
           this.getrecommendations();
         },
-        
-        getrecommendations: function(){
+
+        getrecommendations: function () {
           var ratings = this.ratings;
           var self = this;
           self.recommendations = [];
-          
-          // Pointing directly to your py4web custom action route
+
           axios.post('/movies/get_recommendations', {
             watched_movies: ratings
           })
-          .then(function(response){
-            var recommendation = response.data.recommended_movies;
-            console.log(recommendation);
-            
-            _.forEach(recommendation, function(movie_title){
-              var movie = _.filter(self.all_movies, {'title': movie_title})[0];
+          .then(function (response) {
+            var recommendations = response.data.recommended_movies || [];
+
+            _.forEach(recommendations, function (movie_title) {
+              var normalizedTitle = self.normalizeTitle(movie_title);
+
+              var movie = _.find(self.all_movies, function (item) {
+                return self.normalizeTitle(item.title) === normalizedTitle;
+              });
+
               if (movie) {
                 self.recommendations.push(movie);
               }
             });
           })
-          .catch(function(e) {
+          .catch(function (e) {
             console.log("Error:", e);
           });
         }
       },
 
-      computed:{
-        searchResults(){
-          if(this.search.length < 2){
-            return []
+      computed: {
+        searchResults() {
+          if (this.search.length < 2) {
+            return [];
           }
-          var all_movies = (this.all_movies || [])
+
+          var all_movies = (this.all_movies || []);
           var self = this;
 
-          var result = all_movies.filter(item => {
+          var result = all_movies.filter(function (item) {
             var movie_name = item["title"];
             var pos = movie_name.toString().toLowerCase().indexOf(self.search.toLowerCase());
             return pos > -1;
-          });    
+          });
 
-        if(result.length > 100){
-          result = result.slice(0, 100);
-        }
-        return result;
+          if (result.length > 100) {
+            result = result.slice(0, 100);
+          }
+
+          return result;
         }
       }
       });
